@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+
+  <head>
+    <meta charset="UTF-8">
+    <title>Untitled</title>
+    
+
+  </head>
+    
+  <body>
+  <!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>土下座ゲーム（超爆速モード）</title>
+  <style>
+    body {
+      font-family: "Noto Sans JP", sans-serif;
+      background: #f7f3e9;
+      text-align: center;
+      margin-top: 40px;
+    }
+    #scene {
+      background: #fff;
+      width: 420px;
+      margin: 0 auto;
+      padding: 20px;
+      border-radius: 12px;
+      box-shadow: 0 0 10px rgba(0,0,0,0.2);
+    }
+    #dialogue {
+      min-height: 120px;
+      background: #f0f0f0;
+      border-radius: 8px;
+      padding: 10px;
+      margin-bottom: 10px;
+      text-align: left;
+      font-size: 1em;
+      line-height: 1.6;
+    }
+    .speaker {
+      font-weight: bold;
+      color: #444;
+    }
+    #difficulty {
+      margin-bottom: 15px;
+    }
+    select {
+      font-size: 1em;
+      padding: 5px 10px;
+    }
+    #bar {
+      width: 300px;
+      height: 30px;
+      background: #ccc;
+      margin: 20px auto;
+      position: relative;
+      overflow: hidden;
+      border-radius: 8px;
+      display: none;
+    }
+    #okzone {
+      height: 30px;
+      background: rgba(0, 255, 0, 0.25);
+      position: absolute;
+      top: 0;
+      border-radius: 8px;
+    }
+    #perfectzone {
+      height: 30px;
+      background: rgba(255, 255, 0, 0.5);
+      position: absolute;
+      top: 0;
+      border-radius: 8px;
+    }
+    #indicator {
+      width: 20px;
+      height: 30px;
+      background: red;
+      position: absolute;
+      left: 0;
+      top: 0;
+    }
+    button {
+      padding: 10px 20px;
+      font-size: 1em;
+      margin-top: 10px;
+      cursor: pointer;
+    }
+    #message {
+      font-size: 1.1em;
+      margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div id="scene">
+    <h2>難易度選択付き・土下座ゲーム（超爆速モード）</h2>
+    
+    <div id="difficulty">
+      難易度：
+      <select id="level">
+        <option value="easy">やさしい</option>
+        <option value="normal" selected>ふつう</option>
+        <option value="hard">鬼誠意</option>
+      </select>
+      <button id="startBtn">スタート</button>
+    </div>
+
+    <div id="dialogue">
+      <span class="speaker">上司：</span>「おい、新人。昨日の資料どうなってる？」
+    </div>
+
+    <div id="bar">
+      <div id="okzone"></div>
+      <div id="perfectzone"></div>
+      <div id="indicator"></div>
+    </div>
+
+    <button id="nextBtn" style="display:none;">次へ</button>
+    <button id="dogezaBtn" style="display:none;">土下座！</button>
+    <div id="message"></div>
+  </div>
+
+  <audio id="dogezaVoice" preload="auto">
+    <source src="https://cdn.pixabay.com/audio/2022/03/15/audio_7b06e3733e.mp3" type="audio/mpeg">
+  </audio>
+
+  <script>
+    const dialogue = document.getElementById('dialogue');
+    const startBtn = document.getElementById('startBtn');
+    const levelSelect = document.getElementById('level');
+    const nextBtn = document.getElementById('nextBtn');
+    const dogezaBtn = document.getElementById('dogezaBtn');
+    const bar = document.getElementById('bar');
+    const okzone = document.getElementById('okzone');
+    const perfectzone = document.getElementById('perfectzone');
+    const indicator = document.getElementById('indicator');
+    const message = document.getElementById('message');
+    const voice = document.getElementById('dogezaVoice');
+
+    let scene = 0;
+    let pos = 0;
+    let speed = 3;
+    let goingRight = true;
+    let playing = false;
+    let perfectRange = 20;
+    let okRange = 55;
+
+    const scenes = [
+      { s: "上司", t: "おい、新人。昨日の資料どうなってる？" },
+      { s: "あなた", t: "（やばい…！）" },
+      { s: "上司", t: "まさか…まだ出してないなんてことはないよな？" },
+      { s: "あなた", t: "（このままじゃ終わる… 誠意を見せるしかない！）", action: "game" }
+    ];
+
+    startBtn.addEventListener('click', () => {
+      const level = levelSelect.value;
+
+      // 💨 難易度ごとの爆速設定
+      if (level === "easy") {
+        perfectRange = 30;
+        okRange = 70;
+        speed = 7;
+      } else if (level === "normal") {
+        perfectRange = 20;
+        okRange = 50;
+        speed = 10;
+      } else {
+        perfectRange = 10;
+        okRange = 30;
+        speed = 15;
+      }
+
+      // ゾーン設定
+      const perfectCenter = 150;
+      okzone.style.left = (perfectCenter - okRange) + "px";
+      okzone.style.width = (okRange * 2) + "px";
+      perfectzone.style.left = (perfectCenter - perfectRange) + "px";
+      perfectzone.style.width = (perfectRange * 2) + "px";
+
+      startBtn.style.display = "none";
+      levelSelect.disabled = true;
+      nextBtn.style.display = "inline-block";
+      dialogue.innerHTML = `<span class="speaker">上司：</span>「おい、新人。昨日の資料どうなってる？」`;
+    });
+
+    function nextScene() {
+      scene++;
+      if (scene < scenes.length) {
+        dialogue.innerHTML = `<span class="speaker">${scenes[scene].s}：</span>「${scenes[scene].t}」`;
+        if (scenes[scene].action === "game") startGame();
+      } else {
+        nextBtn.style.display = "none";
+      }
+    }
+
+    function startGame() {
+      nextBtn.style.display = "none";
+      bar.style.display = "block";
+      dogezaBtn.style.display = "inline-block";
+      message.textContent = "黄色ゾーンで『土下座！』を押せ！";
+      playing = true;
+      moveIndicator();
+    }
+
+    function moveIndicator() {
+      if (!playing) return;
+      pos += goingRight ? speed : -speed;
+      if (pos > 280 || pos < 0) goingRight = !goingRight;
+      indicator.style.left = pos + 'px';
+      requestAnimationFrame(moveIndicator);
+    }
+
+    function endScene(result) {
+      if (result === "perfect") {
+        dialogue.innerHTML = `<span class="speaker">上司：</span>「……よし、誠意は伝わった。」<br><span class="speaker">あなた：</span>「ありがとうございます！！！」`;
+      } else if (result === "ok") {
+        dialogue.innerHTML = `<span class="speaker">上司：</span>「まぁ…反省してるならいいだろう。」<br><span class="speaker">あなた：</span>「はいっ！」`;
+      } else {
+        dialogue.innerHTML = `<span class="speaker">上司：</span>「誠意が足りん！！！」<br><span class="speaker">あなた：</span>「も、申し訳ありません！！！」`;
+      }
+      dogezaBtn.textContent = "もう一度挑戦";
+      dogezaBtn.onclick = () => location.reload();
+    }
+
+    dogezaBtn.addEventListener('click', () => {
+      playing = false;
+      voice.currentTime = 0;
+      voice.play();
+
+      const perfectCenter = 150;
+      const diff = Math.abs(pos - perfectCenter);
+
+      if (diff < perfectRange) {
+        message.textContent = "完璧な土下座！誠意100％！🙏";
+        endScene("perfect");
+      } else if (diff < okRange) {
+        message.textContent = "まあまあの土下座。誠意70％😅";
+        endScene("ok");
+      } else {
+        message.textContent = "誠意が足りぬッ！😡";
+        endScene("fail");
+      }
+    });
+
+    nextBtn.addEventListener('click', nextScene);
+  </script>
+</body>
+</html>
+    
+  </body>
+  
+</html>
